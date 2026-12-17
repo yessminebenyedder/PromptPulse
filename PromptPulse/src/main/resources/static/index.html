@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptPulse</title>
+<style>
+  :root {
+    --bg:#f3f5fb; --surface:#ffffff; --text:#1b2236; --muted:#6b7491; --border:#e4e8f2;
+    --primary:#4f46e5; --primary-2:#7c3aed; --primary-soft:#eef0ff;
+    --ok:#16a34a; --ok-soft:#e6f6ec;
+    --warn:#d97706; --warn-soft:#fdf1dc;
+    --danger:#dc2626; --danger-soft:#fde8e8;
+    --shadow:0 1px 2px rgba(20,28,60,.06), 0 8px 24px rgba(20,28,60,.06);
+    --radius:14px;
+  }
+  [data-theme="dark"] {
+    --bg:#0f1324; --surface:#181d33; --text:#e8ebf7; --muted:#97a0c0; --border:#272e4b;
+    --primary:#8b86ff; --primary-soft:#242a4d;
+    --ok:#4ade80; --ok-soft:#14301f;
+    --warn:#fbbf24; --warn-soft:#3a2d10;
+    --danger:#f87171; --danger-soft:#3b1717;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size:15px; line-height:1.5;
+  }
+
+  /* ---------- Barre du haut ---------- */
+  .topbar {
+    position:sticky; top:0; z-index:10;
+    display:flex; align-items:center; gap:20px; flex-wrap:wrap;
+    padding:12px 28px; background:var(--surface);
+    border-bottom:1px solid var(--border);
+  }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; }
+  .logo {
+    width:36px; height:36px; border-radius:10px; display:grid; place-items:center;
+    color:#fff; font-weight:800;
+    background:linear-gradient(135deg, var(--primary), var(--primary-2));
+  }
+  .brand small { display:block; font-weight:400; font-size:12px; color:var(--muted); line-height:1.1; }
+  nav { display:flex; gap:6px; margin-left:auto; flex-wrap:wrap; }
+  nav button {
+    border:none; background:transparent; color:var(--muted); cursor:pointer;
+    padding:8px 14px; border-radius:10px; font-size:14px; font-weight:600; font-family:inherit;
+  }
+  nav button:hover { background:var(--primary-soft); color:var(--primary); }
+  nav button.active { background:var(--primary-soft); color:var(--primary); }
+  .theme {
+    border:1px solid var(--border); background:var(--surface); color:var(--text);
+    width:38px; height:38px; border-radius:10px; cursor:pointer; font-size:16px;
+  }
+
+  main { max-width:1120px; margin:0 auto; padding:26px 20px 50px; }
+  .view { display:none; }
+  .view.active { display:block; animation: fade .25s ease; }
+  @keyframes fade { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  h2.title { font-size:18px; margin:30px 0 14px; }
+  h2.title:first-child { margin-top:0; }
+
+  /* ---------- Cartes de chiffres ---------- */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; }
+  .kpi {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px; box-shadow:var(--shadow);
+  }
+  .kpi .label { color:var(--muted); font-size:13px; }
+  .kpi .value { font-size:30px; font-weight:700; margin-top:4px; }
+  .kpi.warn .value { color:var(--warn); }
+  .kpi.danger .value { color:var(--danger); }
+
+  /* ---------- Cartes ingénieurs ---------- */
+  .cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:16px; }
+  .card {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:18px; box-shadow:var(--shadow);
+  }
+  .card-head { display:flex; align-items:center; gap:12px; }
+  .avatar-lg {
+    width:44px; height:44px; border-radius:50%; display:grid; place-items:center;
+    color:#fff; font-weight:700; background:linear-gradient(135deg, var(--primary), var(--primary-2));
+  }
+  .card-head .name { font-weight:700; }
+  .card-head .team { color:var(--muted); font-size:13px; }
+  .badge {
+    margin-left:auto; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px;
+  }
+  .badge.ok { background:var(--ok-soft); color:var(--ok); }
+  .badge.warn { background:var(--warn-soft); color:var(--warn); }
+  .badge.danger { background:var(--danger-soft); color:var(--danger); }
+  .pct { font-size:34px; font-weight:800; margin:14px 0 6px; }
+  .pct small { font-size:14px; font-weight:500; color:var(--muted); }
+  .progress { height:10px; background:var(--border); border-radius:999px; overflow:hidden; }
+  .progress span { display:block; height:100%; border-radius:999px; transition:width .6s ease; }
+  .progress .ok { background:var(--ok); }
+  .progress .warn { background:var(--warn); }
+  .progress .danger { background:var(--danger); }
+  .stats { display:flex; justify-content:space-between; margin-top:12px; font-size:13px; color:var(--muted); }
+  .stats b { color:var(--text); }
+
+  /* ---------- Modèles ---------- */
+  .chips { display:flex; flex-wrap:wrap; gap:10px; }
+  .chip {
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:10px 14px; box-shadow:var(--shadow); font-size:14px;
+  }
+  .chip small { display:block; color:var(--muted); }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ok); margin-right:6px; }
+  .dot.off { background:var(--danger); }
+
+  /* ---------- Panneaux, formulaire, tableau ---------- */
+  .panel {
+    background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+    padding:20px; box-shadow:var(--shadow); margin-bottom:20px;
+  }
+  .panel h3 { margin:0 0 14px; font-size:16px; }
+  form { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; align-items:end; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; font-weight:600; }
+  input, select, textarea {
+    width:100%; padding:10px 12px; font-size:14px; font-family:inherit;
+    background:var(--surface); color:var(--text);
+    border:1px solid var(--border); border-radius:10px; outline:none;
+  }
+  input:focus, select:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft); }
+  .btn {
+    border:none; cursor:pointer; padding:10px 18px; font-size:14px; font-weight:600; font-family:inherit;
+    color:#fff; border-radius:10px;
+    background:linear-gradient(135deg, var(--primary), var(--primary-2));
+  }
+  .btn:hover { filter:brightness(1.08); }
+  .btn:disabled { opacity:.6; cursor:wait; }
+  .btn.ghost { background:var(--primary-soft); color:var(--primary); }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  th, td { padding:11px 12px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  tbody tr:hover { background:var(--primary-soft); }
+  .toolbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .toolbar input { max-width:260px; }
+  .empty { color:var(--muted); text-align:center; padding:22px; }
+
+  /* ---------- Chat ---------- */
+  .chat-box { display:flex; flex-direction:column; height:640px; padding:0; overflow:hidden; }
+  .chat-head {
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    padding:14px 18px; border-bottom:1px solid var(--border);
+  }
+  .chat-head .grow { flex:1; min-width:160px; }
+  .chat-head .conv { width:150px; }
+  .switch { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); cursor:pointer; }
+  .switch input { width:auto; accent-color:var(--primary); }
+  #chat { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .msg { display:flex; gap:10px; max-width:82%; }
+  .msg.user { align-self:flex-end; flex-direction:row-reverse; }
+  .avatar {
+    flex:none; width:32px; height:32px; border-radius:50%; display:grid; place-items:center;
+    font-size:11px; font-weight:700; color:#fff;
+    background:linear-gradient(135deg, var(--primary), var(--primary-2));
+  }
+  .msg.user .avatar { background:var(--muted); }
+  .bubble {
+    padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-break:break-word;
+    background:var(--primary-soft); border-top-left-radius:4px;
+  }
+  .msg.user .bubble {
+    background:linear-gradient(135deg, var(--primary), var(--primary-2)); color:#fff;
+    border-top-left-radius:14px; border-top-right-radius:4px;
+  }
+  .bubble.error { background:var(--danger-soft); color:var(--danger); }
+  .bubble.typing { display:flex; gap:5px; align-items:center; min-height:40px; }
+  .bubble.typing i {
+    width:7px; height:7px; border-radius:50%; background:var(--muted); display:block;
+    animation: bounce 1s infinite ease-in-out;
+  }
+  .bubble.typing i:nth-child(2) { animation-delay:.15s; }
+  .bubble.typing i:nth-child(3) { animation-delay:.3s; }
+  @keyframes bounce { 0%,80%,100% { transform:translateY(0); opacity:.4; } 40% { transform:translateY(-6px); opacity:1; } }
+  .suggestions { display:flex; gap:8px; flex-wrap:wrap; padding:0 18px 12px; }
+  .suggestions button {
+    border:1px solid var(--border); background:var(--surface); color:var(--text);
+    padding:6px 12px; border-radius:999px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+  .suggestions button:hover { border-color:var(--primary); color:var(--primary); }
+  .composer { display:flex; gap:10px; padding:14px 18px; border-top:1px solid var(--border); }
+
+  /* ---------- Notifications ---------- */
+  #toast {
+    position:fixed; bottom:22px; right:22px; max-width:340px; padding:12px 16px; border-radius:12px;
+    color:#fff; font-size:14px; box-shadow:var(--shadow);
+    opacity:0; transform:translateY(12px); pointer-events:none; transition:.25s;
+  }
+  #toast.show { opacity:1; transform:none; }
+  #toast.ok { background:var(--ok); }
+  #toast.err { background:var(--danger); }
+  [data-theme="dark"] #toast { color:#0b0f1f; }
+
+  @media (max-width:640px) {
+    .topbar { padding:10px 14px; }
+    nav { margin-left:0; width:100%; }
+    .msg { max-width:94%; }
+    .chat-box { height:70vh; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">P</div>
+    <div>PromptPulse<small>NovaStack, suivi de la consommation d'IA</small></div>
+  </div>
+  <nav>
+    <button class="active" data-view="dashboard">Tableau de bord</button>
+    <button data-view="usage">Utilisations</button>
+    <button data-view="assistant">Assistant IA</button>
+  </nav>
+  <button class="theme" id="themeBtn" title="Changer de thème">🌓</button>
+</header>
+
+<main>
+
+  <!-- ===== Tableau de bord ===== -->
+  <section class="view active" id="view-dashboard">
+    <div class="kpis" id="kpis"></div>
+
+    <h2 class="title">Quotas du mois en cours</h2>
+    <div class="cards" id="engineerCards"></div>
+
+    <h2 class="title">Modèles d'IA disponibles</h2>
+    <div class="chips" id="modelChips"></div>
+  </section>
+
+  <!-- ===== Utilisations ===== -->
+  <section class="view" id="view-usage">
+    <div class="panel">
+      <h3>Enregistrer une utilisation</h3>
+      <form id="usageForm">
+        <div><label for="engineerId">Ingénieur</label><select id="engineerId" required></select></div>
+        <div><label for="modelId">Modèle</label><select id="modelId" required></select></div>
+        <div><label for="inputTokens">Tokens en entrée</label>
+             <input id="inputTokens" type="number" min="0" placeholder="ex : 1000" required></div>
+        <div><label for="outputTokens">Tokens en sortie</label>
+             <input id="outputTokens" type="number" min="0" placeholder="ex : 500" required></div>
+        <div><label for="purpose">Objectif</label>
+             <input id="purpose" placeholder="ex : Code review" required></div>
+        <div><button class="btn" id="saveBtn" type="submit">Enregistrer</button></div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="toolbar">
+        <h3 style="margin:0">Historique d'utilisation</h3>
+        <input id="search" placeholder="Rechercher (nom, modèle, objectif...)">
+      </div>
+      <div class="table-wrap">
+        <table id="usages">
+          <thead><tr>
+            <th>ID</th><th>Ingénieur</th><th>Modèle</th><th>Entrée</th><th>Sortie</th><th>Objectif</th><th>Date</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Assistant IA ===== -->
+  <section class="view" id="view-assistant">
+    <div class="panel chat-box">
+      <div class="chat-head">
+        <div class="grow"><b>Assistant PromptPulse</b><br>
+          <small style="color:var(--muted)">Mémoire de conversation, streaming et outil MCP</small></div>
+        <div><label for="conv">Conversation</label><input class="conv" id="conv" value="web1"></div>
+        <label class="switch"><input type="checkbox" id="streamSwitch"> Streaming</label>
+        <button class="btn ghost" id="newConvBtn" type="button">Nouvelle conversation</button>
+      </div>
+      <div id="chat"></div>
+      <div class="suggestions" id="suggestions"></div>
+      <div class="composer">
+        <input id="question" placeholder="Posez une question, ex : How many tokens has Nour Ben Salem used this month?">
+        <button class="btn" id="sendBtn" type="button">Envoyer</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const fmt = n => Number(n).toLocaleString('fr-FR');
+const statusInfo = s =>
+  s === 'Quota reached' ? { cls: 'danger', label: 'Quota atteint' } :
+  s === 'Near limit'    ? { cls: 'warn',   label: 'Proche de la limite' } :
+                          { cls: 'ok',     label: 'Normal' };
+
+/* ---------- Notifications ---------- */
+let toastTimer;
+function toast(msg, type) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show ' + (type || 'ok');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 3500);
+}
+
+/* ---------- Thème ---------- */
+function applyTheme(theme) { document.documentElement.setAttribute('data-theme', theme); }
+try { applyTheme(localStorage.getItem('pp-theme') || 'light'); } catch (e) { applyTheme('light'); }
+$('themeBtn').addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem('pp-theme', next); } catch (e) {}
+});
+
+/* ---------- Navigation ---------- */
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    btn.classList.add('active');
+    $('view-' + btn.dataset.view).classList.add('active');
+  });
+});
+
+/* ---------- Données ---------- */
+async function getJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' : ' + r.status);
+  return r.json();
+}
+
+function initials(name) {
+  return name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+
+async function loadEngineers() {
+  const engineers = await getJson('/api/engineers');
+  const quotas = await Promise.all(engineers.map(e => getJson('/api/engineers/' + e.id + '/quota')));
+
+  const select = $('engineerId');
+  select.innerHTML = '';
+  const cards = $('engineerCards');
+  cards.innerHTML = '';
+
+  let total = 0, near = 0, reached = 0;
+
+  engineers.forEach((e, i) => {
+    const q = quotas[i];
+    const st = statusInfo(q.status);
+    total += q.consumedTokens;
+    if (q.status === 'Near limit') near++;
+    if (q.status === 'Quota reached') reached++;
+
+    const opt = el('option', '', e.fullName);
+    opt.value = e.id;
+    select.appendChild(opt);
+
+    const card = el('div', 'card');
+    const head = el('div', 'card-head');
+    head.appendChild(el('div', 'avatar-lg', initials(e.fullName)));
+    const who = el('div');
+    who.appendChild(el('div', 'name', e.fullName));
+    who.appendChild(el('div', 'team', 'Équipe ' + e.team));
+    head.appendChild(who);
+    head.appendChild(el('span', 'badge ' + st.cls, st.label));
+    card.appendChild(head);
+
+    const pct = el('div', 'pct', q.usagePercentage.toFixed(1) + ' %');
+    pct.appendChild(el('small', '', '  du quota mensuel'));
+    card.appendChild(pct);
+
+    const bar = el('div', 'progress');
+    const fill = el('span', st.cls);
+    fill.style.width = '0%';
+    bar.appendChild(fill);
+    card.appendChild(bar);
+    requestAnimationFrame(() => { fill.style.width = Math.min(100, q.usagePercentage) + '%'; });
+
+    const stats = el('div', 'stats');
+    const a = el('span'); a.append('Consommé ', el('b', '', fmt(q.consumedTokens)));
+    const b = el('span'); b.append('Restant ', el('b', '', fmt(q.remainingTokens)));
+    const c = el('span'); c.append('Limite ', el('b', '', fmt(q.monthlyLimit)));
+    stats.append(a, b, c);
+    card.appendChild(stats);
+    cards.appendChild(card);
+  });
+
+  const kpis = $('kpis');
+  kpis.innerHTML = '';
+  [
+    ['Ingénieurs', engineers.length, ''],
+    ['Tokens consommés ce mois', fmt(total), ''],
+    ['Proches de la limite', near, 'warn'],
+    ['Quotas atteints', reached, 'danger']
+  ].forEach(([label, value, cls]) => {
+    const k = el('div', 'kpi ' + cls);
+    k.appendChild(el('div', 'label', label));
+    k.appendChild(el('div', 'value', String(value)));
+    kpis.appendChild(k);
+  });
+}
+
+async function loadModels() {
+  const models = await getJson('/api/models');
+  const select = $('modelId');
+  select.innerHTML = '';
+  const chips = $('modelChips');
+  chips.innerHTML = '';
+  models.forEach(m => {
+    const opt = el('option', '', m.modelName);
+    opt.value = m.id;
+    select.appendChild(opt);
+
+    const chip = el('div', 'chip');
+    const line = el('div');
+    line.appendChild(el('span', 'dot' + (m.active ? '' : ' off')));
+    line.append(m.modelName);
+    chip.appendChild(line);
+    chip.appendChild(el('small', '', m.provider));
+    chips.appendChild(chip);
+  });
+}
+
+let allUsages = [];
+async function loadUsages() {
+  allUsages = await getJson('/api/usages');
+  renderUsages();
+}
+
+function renderUsages() {
+  const filter = $('search').value.trim().toLowerCase();
+  const tbody = $('usages').querySelector('tbody');
+  tbody.innerHTML = '';
+  const rows = allUsages
+    .filter(u => !filter || [u.engineerName, u.modelName, u.purpose].join(' ').toLowerCase().includes(filter))
+    .slice().reverse();
+
+  if (rows.length === 0) {
+    const tr = el('tr');
+    const td = el('td', 'empty', 'Aucune utilisation trouvée.');
+    td.colSpan = 7;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  rows.forEach(u => {
+    const tr = el('tr');
+    [u.id, u.engineerName, u.modelName, fmt(u.inputTokens), fmt(u.outputTokens), u.purpose,
+     String(u.usedAt).replace('T', ' ').substring(0, 16)
+    ].forEach(v => tr.appendChild(el('td', '', String(v))));
+    tbody.appendChild(tr);
+  });
+}
+$('search').addEventListener('input', renderUsages);
+
+/* ---------- Formulaire d'utilisation ---------- */
+$('usageForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const body = {
+    engineerId: Number($('engineerId').value),
+    modelId: Number($('modelId').value),
+    inputTokens: Number($('inputTokens').value),
+    outputTokens: Number($('outputTokens').value),
+    purpose: $('purpose').value
+  };
+  $('saveBtn').disabled = true;
+  try {
+    const r = await fetch('/api/usages', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 201) {
+      toast('Utilisation enregistrée (201 Created)', 'ok');
+      $('usageForm').reset();
+      await Promise.all([loadEngineers(), loadUsages()]);
+    } else {
+      toast('Erreur ' + r.status + ' : ' + (data.error || 'requête invalide'), 'err');
+    }
+  } catch (e) {
+    toast('Erreur réseau : ' + e.message, 'err');
+  } finally {
+    $('saveBtn').disabled = false;
+  }
+});
+
+/* ---------- Assistant IA ---------- */
+const SUGGESTIONS = [
+  'How many tokens has Nour Ben Salem used this month?',
+  'How many tokens has Yassine Trabelsi used this month?',
+  'How many tokens has Meriem Jlassi used this month?',
+  'And how many tokens does he have left?',
+  'What is a token in AI?'
+];
+
+function addMsg(role, text) {
+  const row = el('div', 'msg ' + role);
+  row.appendChild(el('div', 'avatar', role === 'user' ? 'Moi' : 'IA'));
+  const bubble = el('div', 'bubble', text);
+  row.appendChild(bubble);
+  $('chat').appendChild(row);
+  $('chat').scrollTop = $('chat').scrollHeight;
+  return bubble;
+}
+function setTyping(bubble, on) {
+  if (on) {
+    bubble.classList.add('typing');
+    bubble.innerHTML = '<i></i><i></i><i></i>';
+  } else {
+    bubble.classList.remove('typing');
+    bubble.textContent = '';
+  }
+}
+function resetChat() {
+  $('chat').innerHTML = '';
+  addMsg('ai', "Bonjour ! Je suis l'assistant PromptPulse. Posez-moi une question sur la consommation de tokens d'un ingénieur.");
+}
+
+function send(preset) {
+  const question = (preset !== undefined ? preset : $('question').value).trim();
+  if (!question) return;
+  $('question').value = '';
+  const conv = $('conv').value.trim() || 'web1';
+
+  addMsg('user', question);
+  const bubble = addMsg('ai', '');
+  setTyping(bubble, true);
+  $('sendBtn').disabled = true;
+
+  if ($('streamSwitch').checked) {
+    let got = false;
+    const url = '/api/ai/stream?question=' + encodeURIComponent(question)
+              + '&conversationId=' + encodeURIComponent(conv);
+    const es = new EventSource(url);
+    es.onmessage = e => {
+      if (!got) { got = true; setTyping(bubble, false); }
+      bubble.textContent += e.data;
+      $('chat').scrollTop = $('chat').scrollHeight;
+    };
+    es.onerror = () => {
+      es.close();
+      if (!got) { setTyping(bubble, false); bubble.classList.add('error'); bubble.textContent = 'Erreur : aucune réponse reçue.'; }
+      $('sendBtn').disabled = false;
+    };
+  } else {
+    fetch('/api/ai/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: question, conversationId: conv })
+    })
+      .then(r => r.json().then(d => ({ ok: r.ok, status: r.status, data: d })))
+      .then(res => {
+        setTyping(bubble, false);
+        if (res.ok) bubble.textContent = res.data.answer;
+        else { bubble.classList.add('error'); bubble.textContent = 'Erreur ' + res.status; }
+      })
+      .catch(e => { setTyping(bubble, false); bubble.classList.add('error'); bubble.textContent = 'Erreur : ' + e.message; })
+      .finally(() => { $('sendBtn').disabled = false; });
+  }
+}
+
+$('sendBtn').addEventListener('click', () => send());
+$('question').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+$('newConvBtn').addEventListener('click', () => {
+  $('conv').value = 'web' + Date.now().toString(36);
+  resetChat();
+  toast('Nouvelle conversation démarrée', 'ok');
+});
+SUGGESTIONS.forEach(q => {
+  const b = el('button', '', q.length > 46 ? q.substring(0, 44) + '…' : q);
+  b.type = 'button';
+  b.title = q;
+  b.addEventListener('click', () => send(q));
+  $('suggestions').appendChild(b);
+});
+resetChat();
+
+/* ---------- Démarrage ---------- */
+Promise.all([loadEngineers(), loadModels(), loadUsages()]).catch(e => {
+  toast('Erreur de chargement : ' + e.message, 'err');
+});
+</script>
+</body>
+</html>

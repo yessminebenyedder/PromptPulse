@@ -1,20 +1,9 @@
-
-# Maven
-target/
-
-# Eclipse
-.metadata/
-.settings/
-.classpath
-.project
-
-# IntelliJ
-.idea/
-*.iml
-
-# Logs
-*.log
-
-# Configuration locale et secrets
-.env
-.env.*
+﻿**/target/
+**/.settings/
+**/.classpath
+**/.project
+**/.idea/
+**/*.iml
+**/*.log
+**/.env
+**/.env.*
